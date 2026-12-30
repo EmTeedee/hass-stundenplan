@@ -177,11 +177,11 @@
       }
     },
     "error": {
-      "missing_field": "Entry '{item}' is incomplete.",
-      "duplicate_name": "'{item}' exists twice.",
-      "end_before_start_time": "'{item}': the end must be after the start.",
-      "end_period_before_start": "'{item}': the last period must come after the first.",
-      "invalid_weeks": "'{item}': invalid weeks.",
+      "missing_field": "Entry “{item}” is incomplete.",
+      "duplicate_name": "“{item}” exists twice.",
+      "end_before_start_time": "“{item}”: the end must be after the start.",
+      "end_period_before_start": "“{item}”: the last period must come after the first.",
+      "invalid_weeks": "“{item}”: invalid weeks.",
       "end_before_start": "End date must not be before start date.",
       "no_timetable_selected": "Select at least one timetable.",
       "invalid_periods": "Invalid time grid (expected lines like '1st lesson | 08:00-08:45'; unique names, end after start)."

@@ -177,11 +177,11 @@
       }
     },
     "error": {
-      "missing_field": "Eintrag '{item}' ist unvollständig.",
-      "duplicate_name": "'{item}' ist doppelt vorhanden.",
-      "end_before_start_time": "'{item}': Das Ende muss nach dem Beginn liegen.",
-      "end_period_before_start": "'{item}': Die letzte Stunde muss nach der ersten liegen.",
-      "invalid_weeks": "'{item}': ungültige Wochenangabe.",
+      "missing_field": "Eintrag „{item}“ ist unvollständig.",
+      "duplicate_name": "„{item}“ ist doppelt vorhanden.",
+      "end_before_start_time": "„{item}“: Das Ende muss nach dem Beginn liegen.",
+      "end_period_before_start": "„{item}“: Die letzte Stunde muss nach der ersten liegen.",
+      "invalid_weeks": "„{item}“: ungültige Wochenangabe.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
       "no_timetable_selected": "Mindestens einen Stundenplan auswählen.",
       "invalid_periods": "Ungültiges Zeitraster (Zeilen wie '1. Stunde | 08:00-08:45'; eindeutige Namen, Ende nach Beginn)."
