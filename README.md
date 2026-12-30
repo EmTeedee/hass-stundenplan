@@ -138,14 +138,8 @@ condition:
 
 ## Blueprint: calendar reminder
 
-`blueprints/automation/stundenplan/calendar_reminder.yaml` is an automation blueprint that
-works with **any** calendar entity (these calendars, WebUntis, iCal, ...). Copy it to
-`<config>/blueprints/automation/stundenplan/` (HACS does not install blueprints).
-
-It looks at today or tomorrow, and for each rule (`calendar`, `match` regex, `text`) that
-finds a matching event it adds an entry to a list. The entries are joined into a message
-(`Einpacken: {items}`) and your actions run, e.g. a phone notification and a TTS
-announcement using `{{ message }}`. If no rule matches, nothing happens.
+The calendar reminder blueprint (e.g. "pack the PE bag"), which works with any calendar
+entity, now lives in [EmTeedee/hass-blueprints](https://github.com/EmTeedee/hass-blueprints/tree/main/calendar-reminder).
 
 ## Use with the Timetable Card
 
