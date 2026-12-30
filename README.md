@@ -6,7 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 
-Custom integration (HACS-compatible). Requires a recent Home Assistant (2026.8 or newer).
+Custom integration (HACS-compatible). Requires a recent Home Assistant (2026.12 or newer).
 
 ## Installation
 
@@ -34,7 +34,7 @@ Custom integration (HACS-compatible). Requires a recent Home Assistant (2026.8 o
 2. Choose **Timetable**, enter a name and the active date range (and optionally a holiday
    calendar), then submit.
 3. Open the new timetable entry and click **Configure** to define time grid, subjects and
-   lessons (see below). Remember to choose **Save & close**.
+   lessons (see below).
 4. Add the integration again, choose **Calendar**, name it and select the timetable(s) it
    should show. The calendar entity then appears under *Calendar* in the sidebar and can be
    used in dashboards and automations.
@@ -57,32 +57,31 @@ reloads all calendars that use it.
 
 ## Timetable setup (Configure on a timetable)
 
-The configuration is a two-level menu: **Date range & holiday calendar**, **Periods**,
-**Subjects**, **Lessons** and **Done**. Each of Periods / Subjects / Lessons opens a sub menu
-that lists what is defined so far and offers *Add*, *Edit*, *Remove* and *Back*.
+The menu offers **Periods**, **Subjects**, **Lessons**, **Date range & holiday calendar**,
+**Copy time grid** and **Done**. Periods, subjects and lessons are each edited as one list:
+add, edit (pencil) and remove (trash) entries, then **Save & back**.
 
-* **Date range & holiday calendar** – lessons only exist inside the range. Any HA calendar
-  entity can be the holiday calendar (e.g. school holidays/public holidays integration):
-  on every day it has an event, no lessons are shown.
 * **Periods** (time grid, common to all days) – named slots such as `1st lesson 08:00–08:45`,
-  listed by start time. Renaming a period updates the lessons that use it. *Export time grid*
-  shows the grid as text (one `Name | HH:MM-HH:MM` line per period); *Import time grid* in
-  another timetable copies it (pick a timetable or paste the text). Importing replaces the
-  grid and drops lessons whose periods vanish.
-* **Subjects** – subject with its teacher, listed alphabetically. Renaming a subject updates
-  its lessons.
-* **Lessons** – subject + weekday + period, optional location and description, and **weeks**,
-  listed by weekday and start time:
+  stored sorted by start time.
+* **Subjects** – subject with its teacher, stored alphabetically.
+* **Lessons** – choose a weekday, then edit that day's list: subject, period, optional
+  **last period**, location, description and **weeks**:
   * empty / `all` – every week
   * `odd` / `even` – parity of the ISO calendar week number
   * week numbers/ranges: `1-10, 15, 40-52` (a range like `45-5` wraps over new year)
 
-  A lesson can span several periods (double lesson): choose the first period and the
-  **last period**. It shows as **one** event from the start of the first to the end of the last.
-  *Edit lesson* changes any field, e.g. moves a misentered lesson from Monday to Tuesday.
+  A lesson with a last period (double lesson) shows as **one** event from the start of the
+  first to the end of the last. Change the **weekday** of an entry to move it to another day.
+* **Renamed or removed?** If you submit periods or subjects and lessons still use a name that
+  is gone, you are asked for the new name. Leaving it empty removes those lessons; closing the
+  dialog changes nothing.
+* **Date range & holiday calendar** – lessons only exist inside the range. Any HA calendar
+  entity can be the holiday calendar (e.g. school holidays/public holidays integration):
+  on every day it has an event, no lessons are shown.
+* **Copy time grid** – the grid as text (one `Name | HH:MM-HH:MM` line per period). Copy it,
+  edit or paste it to replace the grid, or take over the grid of another timetable.
 
-Every change is stored immediately; **Done** just closes the dialog. Removing a period or
-subject also removes the lessons that use it.
+Every submitted change is stored immediately; **Done** just closes the dialog.
 
 ## Entities per calendar
 
