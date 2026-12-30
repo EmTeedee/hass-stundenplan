@@ -10,14 +10,13 @@ Custom integration (HACS-compatible). Requires a recent Home Assistant (2026.12 
 
 ## Installation
 
-### Option A: Marketplace or HACS (custom repository)
+### Option A: Marketplace (custom repository)
 
 [![Open in the Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=EmTeedee&repository=hass-stundenplan&category=integration)
 
 The button opens this repository in your Home Assistant. To add it by hand:
 
-1. Open the custom repositories: since Home Assistant 2026.11 in the **Marketplace** (under
-   *Settings*, **Add from link**), before that in **HACS → ⋮ (top right) → Custom repositories**.
+1. In Home Assistant open the **Marketplace** (under *Settings*) and select **Add from link**.
 2. Add the URL of this GitHub repository, category **Integration**.
 3. Search for **Stundenplan**, click **Download** (a published release is needed;
    otherwise the default branch is downloaded).
