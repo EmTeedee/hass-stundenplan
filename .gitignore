@@ -6,3 +6,5 @@ __pycache__/
 .vscode/
 dist/
 .ha-test/
+/.ai/local.md
+/.ai/**/*.local.md
