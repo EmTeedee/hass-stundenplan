@@ -42,10 +42,11 @@
       "init": {
         "title": "Edit timetable",
         "menu_options": {
+          "periods": "Periods ({periods})",
+          "subjects": "Subjects ({subjects})",
+          "lessons": "Lessons ({lessons})",
           "settings": "Date range & holiday calendar",
-          "periods": "Periods",
-          "subjects": "Subjects",
-          "lessons": "Lessons",
+          "time_grid": "Copy time grid",
           "save": "Done"
         }
       },
@@ -58,123 +59,8 @@
         },
         "data_description": {
           "holiday_calendar": "Lessons are hidden on every day this calendar has an event (e.g. school holidays)."
-        }
-      },
-      "add_period": {
-        "title": "Add period",
-        "description": "Name the slot, e.g. '1st lesson'.",
-        "data": {
-          "name": "Name",
-          "start": "Start",
-          "end": "End"
-        }
-      },
-      "remove_period": {
-        "title": "Remove periods",
-        "description": "Lessons using a removed period are removed too.",
-        "data": {
-          "items": "Items"
-        }
-      },
-      "add_subject": {
-        "title": "Add subject",
-        "data": {
-          "name": "Subject",
-          "teacher": "Teacher"
-        }
-      },
-      "remove_subject": {
-        "title": "Remove subjects",
-        "description": "Lessons of a removed subject are removed too.",
-        "data": {
-          "items": "Items"
-        }
-      },
-      "add_lesson": {
-        "title": "Add lesson",
-        "description": "Place a subject in a period on a weekday.",
-        "data": {
-          "subject": "Subject",
-          "weekday": "Weekday",
-          "period": "Period",
-          "location": "Location",
-          "description": "Description",
-          "weeks": "Weeks",
-          "end_period": "Last period (for double lessons)"
         },
-        "data_description": {
-          "weeks": "Empty/'all', 'odd' or 'even' (ISO week number), or week numbers/ranges like '1-10, 15, 40-52'."
-        }
-      },
-      "remove_lesson": {
-        "title": "Remove lessons",
-        "data": {
-          "items": "Items"
-        }
-      },
-      "export_periods": {
-        "title": "Export time grid",
-        "description": "Copy this text and paste it into 'Import time grid' of another timetable. Submitting changes nothing.",
-        "data": {
-          "periods": "Periods"
-        }
-      },
-      "import_periods": {
-        "title": "Import time grid",
-        "description": "Replaces this timetable's time grid. Lessons whose periods no longer exist are removed. Choose a timetable OR paste text with one 'Name | HH:MM-HH:MM' line per period.",
-        "data": {
-          "periods": "Periods",
-          "source": "Copy from timetable"
-        }
-      },
-      "edit_subject": {
-        "title": "Edit subject",
-        "data": {
-          "item": "Select"
-        }
-      },
-      "edit_lesson": {
-        "title": "Edit lesson",
-        "data": {
-          "item": "Select"
-        }
-      },
-      "edit_subject_form": {
-        "title": "Edit subject",
-        "data": {
-          "name": "Subject",
-          "teacher": "Teacher"
-        }
-      },
-      "edit_lesson_form": {
-        "title": "Edit lesson",
-        "description": "Place a subject in a period on a weekday.",
-        "data": {
-          "subject": "Subject",
-          "weekday": "Weekday",
-          "period": "Period",
-          "location": "Location",
-          "description": "Description",
-          "weeks": "Weeks",
-          "end_period": "Last period (for double lessons)"
-        },
-        "data_description": {
-          "weeks": "Empty/'all', 'odd' or 'even' (ISO week number), or week numbers/ranges like '1-10, 15, 40-52'."
-        }
-      },
-      "edit_period": {
-        "data": {
-          "item": "Select"
-        },
-        "title": "Edit period"
-      },
-      "edit_period_form": {
-        "data": {
-          "name": "Name",
-          "start": "Start",
-          "end": "End"
-        },
-        "title": "Edit period"
+        "submit": "Save & back"
       },
       "timetables": {
         "title": "Timetables",
@@ -184,61 +70,170 @@
       },
       "periods": {
         "title": "Periods",
-        "description": "Time grid, the same for all days.\n\nDefined periods:\n{overview}",
-        "menu_options": {
-          "add_period": "Add period",
-          "edit_period": "Edit period",
-          "remove_period": "Remove periods",
-          "export_periods": "Export time grid (copy as text)",
-          "import_periods": "Import time grid (from timetable or text)",
-          "back": "Back"
-        }
+        "description": "Time grid, the same for all days. Add, edit or remove entries, then save.",
+        "data": {
+          "periods": "Periods"
+        },
+        "submit": "Save & back"
       },
       "subjects": {
         "title": "Subjects",
-        "description": "Subjects and their teachers.\n\nDefined subjects:\n{overview}",
-        "menu_options": {
-          "add_subject": "Add subject",
-          "edit_subject": "Edit subject",
-          "remove_subject": "Remove subjects",
-          "back": "Back"
-        }
+        "description": "Add, edit or remove subjects, then save.",
+        "data": {
+          "subjects": "Subjects"
+        },
+        "submit": "Save & back"
       },
       "lessons": {
         "title": "Lessons",
-        "description": "Subjects placed in periods on weekdays.\n\nDefined lessons:\n{overview}",
+        "description": "Choose a weekday (number of lessons in brackets).",
         "menu_options": {
-          "add_lesson": "Add lesson",
-          "edit_lesson": "Edit lesson",
-          "remove_lesson": "Remove lessons",
+          "mon": "Monday ({mon})",
+          "tue": "Tuesday ({tue})",
+          "wed": "Wednesday ({wed})",
+          "thu": "Thursday ({thu})",
+          "fri": "Friday ({fri})",
+          "sat": "Saturday ({sat})",
+          "sun": "Sunday ({sun})",
           "back": "Back"
         }
+      },
+      "lessons_unavailable": {
+        "title": "Lessons",
+        "description": "Add at least one period and one subject first.",
+        "menu_options": {
+          "back": "Back"
+        }
+      },
+      "resolve": {
+        "title": "Renamed or removed?",
+        "description": "Lessons still use: {names}. For a renamed entry choose its new name. Leave a field empty to REMOVE the lessons using it. Closing this dialog changes nothing.",
+        "submit": "Apply & back"
+      },
+      "time_grid": {
+        "title": "Copy time grid",
+        "description": "One 'Name | HH:MM-HH:MM' line per period. Copy the text to use it elsewhere, edit or paste it to replace the grid, or take the grid of another timetable.",
+        "data": {
+          "source": "Take from timetable",
+          "text": "Time grid"
+        },
+        "submit": "Save & back"
+      },
+      "mon": {
+        "title": "Monday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "tue": {
+        "title": "Tuesday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "wed": {
+        "title": "Wednesday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "thu": {
+        "title": "Thursday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "fri": {
+        "title": "Friday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "sat": {
+        "title": "Saturday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
+      },
+      "sun": {
+        "title": "Sunday",
+        "description": "Add, edit or remove the lessons, then save. Change the weekday of a lesson to move it.",
+        "data": {
+          "lessons": "Lessons"
+        },
+        "submit": "Save & back"
       }
     },
     "error": {
+      "missing_field": "Entry '{item}' is incomplete.",
+      "duplicate_name": "'{item}' exists twice.",
+      "end_before_start_time": "'{item}': the end must be after the start.",
+      "end_period_before_start": "'{item}': the last period must come after the first.",
+      "invalid_weeks": "'{item}': invalid weeks.",
       "end_before_start": "End date must not be before start date.",
       "no_timetable_selected": "Select at least one timetable.",
-      "duplicate_name": "This name already exists.",
-      "end_before_start_time": "End must be after start.",
-      "invalid_weeks": "Invalid week specification.",
-      "need_subjects_and_periods": "Add at least one period and one subject first (submit to go back).",
-      "nothing_to_remove": "Nothing to remove (submit to go back).",
-      "invalid_periods": "Invalid time grid (expected lines like '1st lesson | 08:00-08:45'; unique names, end after start).",
-      "no_import_source": "Choose a timetable or paste text.",
-      "end_period_before_start": "The last period must come after the first period.",
-      "nothing_to_edit": "Nothing to edit (submit to go back)."
+      "invalid_periods": "Invalid time grid (expected lines like '1st lesson | 08:00-08:45'; unique names, end after start)."
     }
   },
   "selector": {
-    "weekday": {
-      "options": {
-        "0": "Monday",
-        "1": "Tuesday",
-        "2": "Wednesday",
-        "3": "Thursday",
-        "4": "Friday",
-        "5": "Saturday",
-        "6": "Sunday"
+    "period": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "start": {
+          "name": "Start"
+        },
+        "end": {
+          "name": "End"
+        }
+      }
+    },
+    "subject": {
+      "fields": {
+        "name": {
+          "name": "Subject"
+        },
+        "teacher": {
+          "name": "Teacher"
+        }
+      }
+    },
+    "lesson": {
+      "fields": {
+        "subject": {
+          "name": "Subject"
+        },
+        "period": {
+          "name": "Period"
+        },
+        "end_period": {
+          "name": "Last period (double lesson)"
+        },
+        "location": {
+          "name": "Location"
+        },
+        "description": {
+          "name": "Description"
+        },
+        "weeks": {
+          "name": "Weeks (all, odd, even or e.g. 1-10, 15)"
+        },
+        "weekday": {
+          "name": "Weekday"
+        }
       }
     }
   },

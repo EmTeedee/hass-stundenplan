@@ -42,10 +42,11 @@
       "init": {
         "title": "Stundenplan bearbeiten",
         "menu_options": {
+          "periods": "Stunden ({periods})",
+          "subjects": "Fächer ({subjects})",
+          "lessons": "Unterricht ({lessons})",
           "settings": "Zeitraum & Ferienkalender",
-          "periods": "Stunden (Zeitraster)",
-          "subjects": "Fächer",
-          "lessons": "Unterrichtsstunden",
+          "time_grid": "Zeitraster kopieren",
           "save": "Fertig"
         }
       },
@@ -58,123 +59,8 @@
         },
         "data_description": {
           "holiday_calendar": "An jedem Tag, an dem dieser Kalender einen Termin hat (z. B. Schulferien), werden keine Stunden angezeigt."
-        }
-      },
-      "add_period": {
-        "title": "Stunde hinzufügen",
-        "description": "Benenne den Slot, z. B. '1. Stunde'.",
-        "data": {
-          "name": "Name",
-          "start": "Beginn",
-          "end": "Ende"
-        }
-      },
-      "remove_period": {
-        "title": "Stunden entfernen",
-        "description": "Unterrichtsstunden mit einer entfernten Stunde werden ebenfalls entfernt.",
-        "data": {
-          "items": "Einträge"
-        }
-      },
-      "add_subject": {
-        "title": "Fach hinzufügen",
-        "data": {
-          "name": "Fach",
-          "teacher": "Lehrer"
-        }
-      },
-      "remove_subject": {
-        "title": "Fächer entfernen",
-        "description": "Unterrichtsstunden eines entfernten Fachs werden ebenfalls entfernt.",
-        "data": {
-          "items": "Einträge"
-        }
-      },
-      "add_lesson": {
-        "title": "Unterrichtsstunde hinzufügen",
-        "description": "Platziere ein Fach in einer Stunde an einem Wochentag.",
-        "data": {
-          "subject": "Fach",
-          "weekday": "Wochentag",
-          "period": "Stunde",
-          "location": "Raum/Ort",
-          "description": "Beschreibung",
-          "weeks": "Wochen",
-          "end_period": "Letzte Stunde (für Doppelstunden)"
         },
-        "data_description": {
-          "weeks": "Leer/'all', 'odd' (ungerade) oder 'even' (gerade) nach ISO-Kalenderwoche, oder Wochennummern/Bereiche wie '1-10, 15, 40-52'."
-        }
-      },
-      "remove_lesson": {
-        "title": "Unterrichtsstunden entfernen",
-        "data": {
-          "items": "Einträge"
-        }
-      },
-      "export_periods": {
-        "title": "Zeitraster exportieren",
-        "description": "Kopiere diesen Text und füge ihn bei einem anderen Stundenplan unter 'Zeitraster importieren' ein. Absenden ändert nichts.",
-        "data": {
-          "periods": "Stunden"
-        }
-      },
-      "import_periods": {
-        "title": "Zeitraster importieren",
-        "description": "Ersetzt das Zeitraster dieses Stundenplans. Unterrichtsstunden, deren Stunden nicht mehr existieren, werden entfernt. Wähle einen Stundenplan ODER füge Text mit einer Zeile 'Name | HH:MM-HH:MM' pro Stunde ein.",
-        "data": {
-          "periods": "Stunden",
-          "source": "Aus Stundenplan kopieren"
-        }
-      },
-      "edit_subject": {
-        "title": "Fach bearbeiten",
-        "data": {
-          "item": "Auswahl"
-        }
-      },
-      "edit_lesson": {
-        "title": "Unterrichtsstunde bearbeiten",
-        "data": {
-          "item": "Auswahl"
-        }
-      },
-      "edit_subject_form": {
-        "title": "Fach bearbeiten",
-        "data": {
-          "name": "Fach",
-          "teacher": "Lehrer"
-        }
-      },
-      "edit_lesson_form": {
-        "title": "Unterrichtsstunde bearbeiten",
-        "description": "Platziere ein Fach in einer Stunde an einem Wochentag.",
-        "data": {
-          "subject": "Fach",
-          "weekday": "Wochentag",
-          "period": "Stunde",
-          "location": "Raum/Ort",
-          "description": "Beschreibung",
-          "weeks": "Wochen",
-          "end_period": "Letzte Stunde (für Doppelstunden)"
-        },
-        "data_description": {
-          "weeks": "Leer/'all', 'odd' (ungerade) oder 'even' (gerade) nach ISO-Kalenderwoche, oder Wochennummern/Bereiche wie '1-10, 15, 40-52'."
-        }
-      },
-      "edit_period": {
-        "data": {
-          "item": "Auswahl"
-        },
-        "title": "Stunde bearbeiten"
-      },
-      "edit_period_form": {
-        "data": {
-          "name": "Name",
-          "start": "Beginn",
-          "end": "Ende"
-        },
-        "title": "Stunde bearbeiten"
+        "submit": "Speichern & zurück"
       },
       "timetables": {
         "title": "Stundenpläne",
@@ -183,62 +69,171 @@
         }
       },
       "periods": {
-        "title": "Stunden (Zeitraster)",
-        "description": "Zeitraster, gleich für alle Tage.\n\nDefinierte Stunden:\n{overview}",
-        "menu_options": {
-          "add_period": "Stunde hinzufügen",
-          "edit_period": "Stunde bearbeiten",
-          "remove_period": "Stunden entfernen",
-          "export_periods": "Zeitraster exportieren (als Text kopieren)",
-          "import_periods": "Zeitraster importieren (aus Stundenplan oder Text)",
-          "back": "Zurück"
-        }
+        "title": "Stunden",
+        "description": "Zeitraster, für alle Tage gleich. Einträge hinzufügen, bearbeiten oder entfernen, dann speichern.",
+        "data": {
+          "periods": "Stunden"
+        },
+        "submit": "Speichern & zurück"
       },
       "subjects": {
         "title": "Fächer",
-        "description": "Fächer und ihre Lehrer.\n\nDefinierte Fächer:\n{overview}",
+        "description": "Fächer hinzufügen, bearbeiten oder entfernen, dann speichern.",
+        "data": {
+          "subjects": "Fächer"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "lessons": {
+        "title": "Unterricht",
+        "description": "Wochentag wählen (Anzahl der Einträge in Klammern).",
         "menu_options": {
-          "add_subject": "Fach hinzufügen",
-          "edit_subject": "Fach bearbeiten",
-          "remove_subject": "Fächer entfernen",
+          "mon": "Montag ({mon})",
+          "tue": "Dienstag ({tue})",
+          "wed": "Mittwoch ({wed})",
+          "thu": "Donnerstag ({thu})",
+          "fri": "Freitag ({fri})",
+          "sat": "Samstag ({sat})",
+          "sun": "Sonntag ({sun})",
           "back": "Zurück"
         }
       },
-      "lessons": {
-        "title": "Unterrichtsstunden",
-        "description": "Fächer in Stunden an Wochentagen.\n\nDefinierte Unterrichtsstunden:\n{overview}",
+      "lessons_unavailable": {
+        "title": "Unterricht",
+        "description": "Zuerst mindestens eine Stunde und ein Fach anlegen.",
         "menu_options": {
-          "add_lesson": "Unterrichtsstunde hinzufügen",
-          "edit_lesson": "Unterrichtsstunde bearbeiten",
-          "remove_lesson": "Unterrichtsstunden entfernen",
           "back": "Zurück"
         }
+      },
+      "resolve": {
+        "title": "Umbenannt oder entfernt?",
+        "description": "Der Unterricht verwendet noch: {names}. Bei Umbenennung den neuen Namen wählen. Ein leeres Feld ENTFERNT den Unterricht, der den Eintrag verwendet. Schließen ändert nichts.",
+        "submit": "Übernehmen & zurück"
+      },
+      "time_grid": {
+        "title": "Zeitraster kopieren",
+        "description": "Eine Zeile 'Name | HH:MM-HH:MM' je Stunde. Text kopieren, um ihn anderswo zu verwenden, bearbeiten oder einfügen, um das Raster zu ersetzen, oder das Raster eines anderen Stundenplans übernehmen.",
+        "data": {
+          "source": "Von Stundenplan übernehmen",
+          "text": "Zeitraster"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "mon": {
+        "title": "Montag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "tue": {
+        "title": "Dienstag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "wed": {
+        "title": "Mittwoch",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "thu": {
+        "title": "Donnerstag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "fri": {
+        "title": "Freitag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "sat": {
+        "title": "Samstag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
+      },
+      "sun": {
+        "title": "Sonntag",
+        "description": "Unterrichtsstunden hinzufügen, bearbeiten oder entfernen, dann speichern. Zum Verschieben den Wochentag ändern.",
+        "data": {
+          "lessons": "Unterricht"
+        },
+        "submit": "Speichern & zurück"
       }
     },
     "error": {
+      "missing_field": "Eintrag '{item}' ist unvollständig.",
+      "duplicate_name": "'{item}' ist doppelt vorhanden.",
+      "end_before_start_time": "'{item}': Das Ende muss nach dem Beginn liegen.",
+      "end_period_before_start": "'{item}': Die letzte Stunde muss nach der ersten liegen.",
+      "invalid_weeks": "'{item}': ungültige Wochenangabe.",
       "end_before_start": "Das Enddatum darf nicht vor dem Startdatum liegen.",
       "no_timetable_selected": "Mindestens einen Stundenplan auswählen.",
-      "duplicate_name": "Dieser Name existiert bereits.",
-      "end_before_start_time": "Das Ende muss nach dem Beginn liegen.",
-      "invalid_weeks": "Ungültige Wochenangabe.",
-      "need_subjects_and_periods": "Lege zuerst mindestens eine Stunde und ein Fach an (Absenden = zurück).",
-      "nothing_to_remove": "Nichts zu entfernen (Absenden = zurück).",
-      "invalid_periods": "Ungültiges Zeitraster (erwartet Zeilen wie '1. Stunde | 08:00-08:45'; eindeutige Namen, Ende nach Beginn).",
-      "no_import_source": "Wähle einen Stundenplan oder füge Text ein.",
-      "end_period_before_start": "Die letzte Stunde muss nach der ersten Stunde liegen.",
-      "nothing_to_edit": "Nichts zu bearbeiten (Absenden = zurück)."
+      "invalid_periods": "Ungültiges Zeitraster (Zeilen wie '1. Stunde | 08:00-08:45'; eindeutige Namen, Ende nach Beginn)."
     }
   },
   "selector": {
-    "weekday": {
-      "options": {
-        "0": "Montag",
-        "1": "Dienstag",
-        "2": "Mittwoch",
-        "3": "Donnerstag",
-        "4": "Freitag",
-        "5": "Samstag",
-        "6": "Sonntag"
+    "period": {
+      "fields": {
+        "name": {
+          "name": "Name"
+        },
+        "start": {
+          "name": "Beginn"
+        },
+        "end": {
+          "name": "Ende"
+        }
+      }
+    },
+    "subject": {
+      "fields": {
+        "name": {
+          "name": "Fach"
+        },
+        "teacher": {
+          "name": "Lehrkraft"
+        }
+      }
+    },
+    "lesson": {
+      "fields": {
+        "subject": {
+          "name": "Fach"
+        },
+        "period": {
+          "name": "Stunde"
+        },
+        "end_period": {
+          "name": "Letzte Stunde (Doppelstunde)"
+        },
+        "location": {
+          "name": "Raum"
+        },
+        "description": {
+          "name": "Beschreibung"
+        },
+        "weeks": {
+          "name": "Wochen (all, odd, even oder z. B. 1-10, 15)"
+        },
+        "weekday": {
+          "name": "Wochentag"
+        }
       }
     }
   },

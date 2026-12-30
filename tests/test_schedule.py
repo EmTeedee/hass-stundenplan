@@ -87,3 +87,67 @@ def test_periods_export_import_roundtrip():
     for bad in ("", "x", "1 | 09:00-08:00", "a | 08:00-09:00\na | 09:00-10:00"):
         with pytest.raises(ValueError):
             schedule.parse_periods(bad)
+
+
+GRID = [
+    {"name": "1", "start": "08:00", "end": "08:45"},
+    {"name": "2", "start": "08:50", "end": "09:35"},
+]
+
+
+def test_clean_periods_sorts_and_trims():
+    items = [
+        {"name": " 2 ", "start": "08:50:00", "end": "09:35:00"},
+        {"name": "1", "start": "08:00:00", "end": "08:45:00"},
+    ]
+    assert schedule.clean_periods(items) == GRID
+
+
+@pytest.mark.parametrize(
+    ("func", "items", "key"),
+    [
+        (schedule.clean_periods, [{"name": "1", "start": "09:00", "end": "08:00"}], "end_before_start_time"),
+        (schedule.clean_periods, [GRID[0], GRID[0]], "duplicate_name"),
+        (schedule.clean_periods, [{"name": "1"}], "missing_field"),
+        (schedule.clean_subjects, [{"name": "A"}, {"name": "A "}], "duplicate_name"),
+        (schedule.clean_subjects, [{"teacher": "x"}], "missing_field"),
+    ],
+)
+def test_clean_errors(func, items, key):
+    with pytest.raises(schedule.ItemError) as err:
+        func(items)
+    assert err.value.key == key
+
+
+def test_clean_lessons():
+    item = {"subject": "A", "weekday": "2", "period": "1", "end_period": "1"}
+    assert schedule.clean_lessons([item], GRID) == [
+        {"subject": "A", "weekday": 2, "period": "1", "end_period": "",
+         "location": "", "description": "", "weeks": "all"}
+    ]
+    for change, key in (
+        ({"period": "2", "end_period": "1"}, "end_period_before_start"),
+        ({"weeks": "99"}, "invalid_weeks"),
+        ({"period": "gone"}, "missing_field"),
+    ):
+        with pytest.raises(schedule.ItemError) as err:
+            schedule.clean_lessons([{**item, **change}], GRID)
+        assert err.value.key == key
+
+
+def test_renames_and_removals():
+    lessons = [
+        {"period": "1", "end_period": "2"},
+        {"period": "2", "end_period": ""},
+    ]
+    fields = ("period", "end_period")
+    assert schedule.orphaned_names(lessons, fields, ["1"]) == ["2"]
+    renamed = [GRID[0], {**GRID[1], "name": "second"}]
+    assert schedule.guess_renames(GRID, renamed, ["2"], ("start", "end")) == {"2": "second"}
+    assert schedule.guess_renames(GRID, [GRID[0]], ["2"], ("start", "end")) == {}
+    assert schedule.apply_renames(lessons, fields, {"2": "second"}) == [
+        {"period": "1", "end_period": "second"},
+        {"period": "second", "end_period": ""},
+    ]
+    assert schedule.apply_renames(lessons, fields, {"2": ""}) == []
+    assert schedule.apply_renames(lessons, fields, {"1": ""}) == [lessons[1]]

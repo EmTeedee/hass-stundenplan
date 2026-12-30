@@ -243,3 +243,130 @@ def parse_periods(text: str) -> list[dict[str, str]]:
         raise ValueError("No periods")
     periods.sort(key=lambda p: p["start"])
     return periods
+
+
+# -- editing lists in the options flow ----------------------------------------
+
+
+class ItemError(ValueError):
+    """A list entry is invalid; ``key`` is the translation key of the error."""
+
+    def __init__(self, key: str, item: str) -> None:
+        super().__init__(f"{key}: {item}")
+        self.key = key
+        self.item = item
+
+
+def _clean(item: dict[str, Any], key: str) -> str:
+    return str(item.get(key) or "").strip()
+
+
+def clean_periods(items: Iterable[dict[str, Any]]) -> list[dict[str, str]]:
+    """Validate edited periods and return them sorted by start time."""
+    periods: list[dict[str, str]] = []
+    for number, item in enumerate(items, 1):
+        name = _clean(item, "name")
+        label = name or f"#{number}"
+        start, end = _clean(item, "start")[:5], _clean(item, "end")[:5]
+        if not (name and start and end):
+            raise ItemError("missing_field", label)
+        if parse_time(end) <= parse_time(start):
+            raise ItemError("end_before_start_time", label)
+        if any(p["name"] == name for p in periods):
+            raise ItemError("duplicate_name", label)
+        periods.append({"name": name, "start": start, "end": end})
+    return sorted(periods, key=lambda p: (p["start"], p["name"]))
+
+
+def clean_subjects(items: Iterable[dict[str, Any]]) -> list[dict[str, str]]:
+    """Validate edited subjects and return them sorted by name."""
+    subjects: list[dict[str, str]] = []
+    for number, item in enumerate(items, 1):
+        name = _clean(item, "name")
+        if not name:
+            raise ItemError("missing_field", f"#{number}")
+        if any(s["name"] == name for s in subjects):
+            raise ItemError("duplicate_name", name)
+        subjects.append({"name": name, "teacher": _clean(item, "teacher")})
+    return sorted(subjects, key=lambda s: s["name"].casefold())
+
+
+def clean_lessons(
+    items: Iterable[dict[str, Any]], periods: Iterable[dict[str, str]]
+) -> list[dict[str, Any]]:
+    """Validate edited lessons against the time grid."""
+    starts = {p["name"]: p["start"] for p in periods}
+    lessons: list[dict[str, Any]] = []
+    for number, item in enumerate(items, 1):
+        subject, period = _clean(item, "subject"), _clean(item, "period")
+        label = subject or f"#{number}"
+        if not subject or period not in starts or _clean(item, "weekday") == "":
+            raise ItemError("missing_field", label)
+        end_period = _clean(item, "end_period")
+        if end_period == period:
+            end_period = ""
+        if end_period and starts.get(end_period, "") <= starts[period]:
+            raise ItemError("end_period_before_start", label)
+        weeks = _clean(item, "weeks")
+        try:
+            parse_weeks(weeks)
+        except ValueError as err:
+            raise ItemError("invalid_weeks", label) from err
+        lessons.append(
+            {
+                "subject": subject,
+                "weekday": int(item["weekday"]),
+                "period": period,
+                "end_period": end_period,
+                "location": _clean(item, "location"),
+                "description": _clean(item, "description"),
+                "weeks": weeks or "all",
+            }
+        )
+    return lessons
+
+
+def orphaned_names(
+    lessons: Iterable[dict[str, Any]], fields: Iterable[str], names: Iterable[str]
+) -> list[str]:
+    """Names used by lessons (in ``fields``) that are not in ``names`` any more."""
+    known = set(names)
+    used = {lesson.get(f) for lesson in lessons for f in fields}
+    return sorted((n for n in used if n and n not in known), key=str.casefold)
+
+
+def guess_renames(
+    old: Iterable[dict[str, str]],
+    new: Iterable[dict[str, str]],
+    orphans: Iterable[str],
+    match: tuple[str, ...],
+) -> dict[str, str]:
+    """Suggest a new name where exactly one added entry has the same ``match`` values."""
+    old_by_name = {item["name"]: item for item in old}
+    added = [item for item in new if item["name"] not in old_by_name]
+    guesses: dict[str, str] = {}
+    for name in orphans:
+        values = [old_by_name.get(name, {}).get(k) for k in match]
+        found = [a["name"] for a in added if [a.get(k) for k in match] == values]
+        if all(values) and len(found) == 1:
+            guesses[name] = found[0]
+    return guesses
+
+
+def apply_renames(
+    lessons: Iterable[dict[str, Any]], fields: tuple[str, ...], renames: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Rename referenced names; an empty new name drops the lessons using the old one."""
+    result: list[dict[str, Any]] = []
+    for lesson in lessons:
+        changed = dict(lesson)
+        for f in fields:
+            if changed.get(f) in renames:
+                changed[f] = renames[changed[f]]
+                if not changed[f] and f != "end_period":
+                    break
+        else:
+            # a removed last period drops the lesson too
+            if not any(lesson.get(f) and not changed.get(f) for f in fields):
+                result.append(changed)
+    return result

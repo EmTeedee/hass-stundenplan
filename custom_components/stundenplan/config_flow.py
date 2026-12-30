@@ -1,6 +1,7 @@
 """Config flow for Stundenplan."""
 from __future__ import annotations
 
+from collections import Counter
 from copy import deepcopy
 from typing import Any
 
@@ -18,6 +19,8 @@ from homeassistant.helpers.selector import (
     DateSelector,
     EntitySelector,
     EntitySelectorConfig,
+    ObjectSelector,
+    ObjectSelectorConfig,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -53,15 +56,28 @@ from .const import (
     TYPE_TIMETABLE,
     WEEKDAYS,
 )
-from .schedule import format_periods, parse_periods, parse_time, parse_weeks
+from .schedule import (
+    ItemError,
+    apply_renames,
+    clean_lessons,
+    clean_periods,
+    clean_subjects,
+    format_periods,
+    guess_renames,
+    orphaned_names,
+    parse_periods,
+)
 
-WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-WEEKDAY_LABELS_DE = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+WEEKDAY_NAMES = {
+    "en": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    "de": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+}
 
-
-def _hhmm(value: str) -> str:
-    return value[:5]
-
+# which lesson fields refer to the entries of a list
+_REFERENCES = {
+    CONF_PERIODS: (CONF_PERIOD, CONF_END_PERIOD),
+    CONF_SUBJECTS: (CONF_SUBJECT,),
+}
 
 def _text(multiline: bool = False) -> TextSelector:
     return TextSelector(TextSelectorConfig(multiline=multiline))
@@ -76,6 +92,30 @@ def _select(options: list[SelectOptionDict], **kwargs: Any) -> SelectSelector:
 def _suggest(value: Any) -> dict[str, Any] | None:
     """Prefill an optional field without making the empty value a default."""
     return {"suggested_value": value} if value else None
+
+
+def _list(translation_key: str, fields: dict[str, Any], label: str, detail: str) -> ObjectSelector:
+    """Editable list of entries: add, edit, remove in one form."""
+    return ObjectSelector(
+        ObjectSelectorConfig(
+            fields=fields,
+            multiple=True,
+            label_field=label,
+            description_field=detail,
+            translation_key=translation_key,
+        )
+    )
+
+
+def _field(selector: Any, required: bool = False, default: Any = None) -> dict[str, Any]:
+    field: dict[str, Any] = {"selector": selector.serialize()["selector"], "required": required}
+    if default is not None:
+        field["default"] = default
+    return field
+
+
+def _names(items: list[dict[str, str]]) -> SelectSelector:
+    return _select([SelectOptionDict(value=i["name"], label=i["name"]) for i in items])
 
 
 def _timetable_options(hass, exclude: str | None = None) -> list[SelectOptionDict]:
@@ -200,7 +240,8 @@ class TimetableOptionsFlow(OptionsFlow):
 
     def __init__(self) -> None:
         self._opts: dict[str, Any] | None = None
-        self._edit_idx: int | None = None
+        # an edited list waiting for the decision about renamed or removed names
+        self._pending: tuple[str, list[dict[str, str]], list[str]] | None = None
 
     @property
     def opts(self) -> dict[str, Any]:
@@ -223,66 +264,6 @@ class TimetableOptionsFlow(OptionsFlow):
             )
         )
 
-    def _weekday_labels(self) -> list[str]:
-        if self.hass.config.language.startswith("de"):
-            return WEEKDAY_LABELS_DE
-        return WEEKDAY_LABELS
-
-    # -- menus: top level and one sub menu per topic ----------------------
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="init", menu_options=["settings", "periods", "subjects", "lessons", "save"]
-        )
-
-    async def async_step_periods(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="periods",
-            menu_options=[
-                "add_period",
-                "edit_period",
-                "remove_period",
-                "export_periods",
-                "import_periods",
-                "back",
-            ],
-            description_placeholders={"overview": self._overview(self._period_lines())},
-        )
-
-    async def async_step_subjects(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="subjects",
-            menu_options=["add_subject", "edit_subject", "remove_subject", "back"],
-            description_placeholders={"overview": self._overview(self._subject_lines())},
-        )
-
-    async def async_step_lessons(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="lessons",
-            menu_options=["add_lesson", "edit_lesson", "remove_lesson", "back"],
-            description_placeholders={
-                "overview": self._overview([o["label"] for o in self._lesson_options()])
-            },
-        )
-
-    async def async_step_back(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return await self.async_step_init()
-
-    @staticmethod
-    def _overview(lines: list[str]) -> str:
-        return "\n".join(f"- {line}" for line in lines) if lines else "-"
-
-    def _period_lines(self) -> list[str]:
-        return [
-            f"{p[CONF_PERIOD_NAME]}: {p[CONF_PERIOD_START]}-{p[CONF_PERIOD_END]}"
-            for p in self.opts[CONF_PERIODS]
-        ]
-
-    def _subject_lines(self) -> list[str]:
-        return [
-            f"{s[CONF_SUBJECT_NAME]} ({s[CONF_TEACHER]})" if s.get(CONF_TEACHER) else s[CONF_SUBJECT_NAME]
-            for s in self.opts[CONF_SUBJECTS]
-        ]
-
     def _commit(self) -> None:
         """Store the current state right away (closing the dialog loses nothing)."""
         self._sort_all(self.opts)
@@ -290,10 +271,40 @@ class TimetableOptionsFlow(OptionsFlow):
             self.config_entry, options=deepcopy(self.opts)
         )
 
+    # -- menus -------------------------------------------------------------
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(
+            step_id="init",
+            menu_options=["periods", "subjects", "lessons", "settings", "time_grid", "save"],
+            description_placeholders={
+                "periods": str(len(self.opts[CONF_PERIODS])),
+                "subjects": str(len(self.opts[CONF_SUBJECTS])),
+                "lessons": str(len(self.opts[CONF_LESSONS])),
+            },
+        )
+
+    async def async_step_lessons(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if not self.opts[CONF_SUBJECTS] or not self.opts[CONF_PERIODS]:
+            return self.async_show_menu(step_id="lessons_unavailable", menu_options=["back"])
+        counts = Counter(x[CONF_WEEKDAY] for x in self.opts[CONF_LESSONS])
+        return self.async_show_menu(
+            step_id="lessons",
+            menu_options=[*WEEKDAYS, "back"],
+            description_placeholders={day: str(counts[i]) for i, day in enumerate(WEEKDAYS)},
+        )
+
+    async def async_step_lessons_unavailable(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        return await self.async_step_lessons()
+
+    async def async_step_back(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self.async_step_init()
+
     async def async_step_save(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_create_entry(data=self.opts)
 
-    # -- settings ---------------------------------------------------------
+    # -- settings ----------------------------------------------------------
     async def async_step_settings(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -307,423 +318,236 @@ class TimetableOptionsFlow(OptionsFlow):
                 self.opts[CONF_HOLIDAY_CALENDAR] = user_input.get(CONF_HOLIDAY_CALENDAR)
                 self._commit()
                 return await self.async_step_init()
-        holiday = self.opts.get(CONF_HOLIDAY_CALENDAR)
+        current = user_input or self.opts
         return self.async_show_form(
             step_id="settings",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_START_DATE, default=self.opts[CONF_START_DATE]): DateSelector(),
-                    vol.Required(CONF_END_DATE, default=self.opts[CONF_END_DATE]): DateSelector(),
+                    vol.Required(CONF_START_DATE, default=current[CONF_START_DATE]): DateSelector(),
+                    vol.Required(CONF_END_DATE, default=current[CONF_END_DATE]): DateSelector(),
                     vol.Optional(
                         CONF_HOLIDAY_CALENDAR,
-                        description={"suggested_value": holiday} if holiday else None,
+                        description=_suggest(current.get(CONF_HOLIDAY_CALENDAR)),
                     ): EntitySelector(EntitySelectorConfig(domain="calendar")),
                 }
             ),
             errors=errors,
         )
 
-    # -- periods (time grid) ---------------------------------------------
-    async def async_step_add_period(
-        self, user_input: dict[str, Any] | None = None
+    # -- the lists ---------------------------------------------------------
+    def _list_form(
+        self,
+        step_id: str,
+        key: str,
+        selector: ObjectSelector,
+        items: list[dict[str, Any]],
+        error: ItemError | None,
     ) -> ConfigFlowResult:
-        self._edit_idx = None
-        return await self._period_form("add_period", user_input)
-
-    async def async_step_edit_period(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        if user_input is not None:
-            if "item" not in user_input:
-                return await self.async_step_periods()
-            self._edit_idx = int(user_input["item"])
-            return await self.async_step_edit_period_form()
-        options = [
-            SelectOptionDict(value=str(i), label=line) for i, line in enumerate(self._period_lines())
-        ]
-        return self._show_pick("edit_period", options)
-
-    async def async_step_edit_period_form(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        return await self._period_form("edit_period_form", user_input)
-
-    async def _period_form(
-        self, step_id: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
-        """Add a period, or edit the one at self._edit_idx (renames follow into lessons)."""
-        idx = self._edit_idx
-        periods = self.opts[CONF_PERIODS]
-        current = periods[idx] if idx is not None else {}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            name = user_input[CONF_PERIOD_NAME].strip()
-            start, end = _hhmm(user_input[CONF_PERIOD_START]), _hhmm(user_input[CONF_PERIOD_END])
-            if any(p[CONF_PERIOD_NAME] == name for i, p in enumerate(periods) if i != idx):
-                errors["base"] = "duplicate_name"
-            elif parse_time(end) <= parse_time(start):
-                errors["base"] = "end_before_start_time"
-            else:
-                new = {CONF_PERIOD_NAME: name, CONF_PERIOD_START: start, CONF_PERIOD_END: end}
-                if idx is None:
-                    periods.append(new)
-                else:
-                    old_name = periods[idx][CONF_PERIOD_NAME]
-                    periods[idx] = new
-                    for lesson in self.opts[CONF_LESSONS]:
-                        if lesson[CONF_PERIOD] == old_name:
-                            lesson[CONF_PERIOD] = name
-                        if lesson.get(CONF_END_PERIOD) == old_name:
-                            lesson[CONF_END_PERIOD] = name
-                periods.sort(key=lambda p: p[CONF_PERIOD_START])
-                self._commit()
-                self._edit_idx = None
-                return await self.async_step_periods()
-
-        def _time_default(key: str) -> Any:
-            return f"{current[key]}:00" if key in current else vol.UNDEFINED
-
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_PERIOD_NAME, default=current.get(CONF_PERIOD_NAME, vol.UNDEFINED)
-                    ): _text(),
-                    vol.Required(CONF_PERIOD_START, default=_time_default(CONF_PERIOD_START)): TimeSelector(),
-                    vol.Required(CONF_PERIOD_END, default=_time_default(CONF_PERIOD_END)): TimeSelector(),
-                }
+                {vol.Optional(key, description={"suggested_value": items}): selector}
             ),
-            errors=errors,
+            errors={"base": error.key} if error else {},
+            description_placeholders={"item": error.item if error else ""},
         )
 
-    async def async_step_remove_period(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_periods(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        error = None
         if user_input is not None:
-            gone = set(user_input.get("items", []))
-            self.opts[CONF_PERIODS] = [
-                p for p in self.opts[CONF_PERIODS] if p[CONF_PERIOD_NAME] not in gone
-            ]
-            # lessons that used a removed period are dropped
-            self.opts[CONF_LESSONS] = [
-                item
-                for item in self.opts[CONF_LESSONS]
-                if item[CONF_PERIOD] not in gone and item.get(CONF_END_PERIOD) not in gone
-            ]
-            self._commit()
-            return await self.async_step_periods()
-        options = [
-            SelectOptionDict(value=p[CONF_PERIOD_NAME], label=line)
-            for p, line in zip(self.opts[CONF_PERIODS], self._period_lines())
-        ]
-        return self._show_remove("remove_period", options)
-
-    # -- subjects (+ teacher) ---------------------------------------------
-    async def async_step_add_subject(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        self._edit_idx = None
-        return await self._subject_form("add_subject", user_input)
-
-    async def async_step_edit_subject(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        if user_input is not None:
-            if "item" not in user_input:
-                return await self.async_step_subjects()
-            self._edit_idx = int(user_input["item"])
-            return await self.async_step_edit_subject_form()
-        options = [
-            SelectOptionDict(
-                value=str(i),
-                label=f"{s[CONF_SUBJECT_NAME]} ({s.get(CONF_TEACHER) or '-'})",
-            )
-            for i, s in enumerate(self.opts[CONF_SUBJECTS])
-        ]
-        return self._show_pick("edit_subject", options)
-
-    async def async_step_edit_subject_form(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        return await self._subject_form("edit_subject_form", user_input)
-
-    async def _subject_form(
-        self, step_id: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
-        """Add a subject, or edit the one at self._edit_idx (renames follow into lessons)."""
-        idx = self._edit_idx
-        subjects = self.opts[CONF_SUBJECTS]
-        current = subjects[idx] if idx is not None else {}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            name = user_input[CONF_SUBJECT_NAME].strip()
-            teacher = user_input.get(CONF_TEACHER, "").strip()
-            if any(s[CONF_SUBJECT_NAME] == name for i, s in enumerate(subjects) if i != idx):
-                errors["base"] = "duplicate_name"
-            else:
-                new = {CONF_SUBJECT_NAME: name, CONF_TEACHER: teacher}
-                if idx is None:
-                    subjects.append(new)
-                else:
-                    old_name = subjects[idx][CONF_SUBJECT_NAME]
-                    subjects[idx] = new
-                    for lesson in self.opts[CONF_LESSONS]:
-                        if lesson[CONF_SUBJECT] == old_name:
-                            lesson[CONF_SUBJECT] = name
-                self._commit()
-                self._edit_idx = None
-                return await self.async_step_subjects()
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SUBJECT_NAME, default=current.get(CONF_SUBJECT_NAME, vol.UNDEFINED)
-                    ): _text(),
-                    vol.Optional(
-                        CONF_TEACHER, description=_suggest(current.get(CONF_TEACHER))
-                    ): _text(),
-                }
-            ),
-            errors=errors,
-        )
-
-    async def async_step_remove_subject(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        if user_input is not None:
-            gone = set(user_input.get("items", []))
-            self.opts[CONF_SUBJECTS] = [
-                s for s in self.opts[CONF_SUBJECTS] if s[CONF_SUBJECT_NAME] not in gone
-            ]
-            self.opts[CONF_LESSONS] = [
-                item for item in self.opts[CONF_LESSONS] if item[CONF_SUBJECT] not in gone
-            ]
-            self._commit()
-            return await self.async_step_subjects()
-        options = [
-            SelectOptionDict(
-                value=s[CONF_SUBJECT_NAME],
-                label=f"{s[CONF_SUBJECT_NAME]} ({s.get(CONF_TEACHER) or '-'})",
-            )
-            for s in self.opts[CONF_SUBJECTS]
-        ]
-        return self._show_remove("remove_subject", options)
-
-    # -- lessons ----------------------------------------------------------
-    async def async_step_add_lesson(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        self._edit_idx = None
-        return await self._lesson_form("add_lesson", user_input)
-
-    async def async_step_edit_lesson(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        if user_input is not None:
-            if "item" not in user_input:
-                return await self.async_step_lessons()
-            self._edit_idx = int(user_input["item"])
-            return await self.async_step_edit_lesson_form()
-        return self._show_pick("edit_lesson", self._lesson_options())
-
-    async def async_step_edit_lesson_form(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        return await self._lesson_form("edit_lesson_form", user_input)
-
-    async def _lesson_form(
-        self, step_id: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
-        """Add a lesson, or edit the one at self._edit_idx."""
-        if not self.opts[CONF_SUBJECTS] or not self.opts[CONF_PERIODS]:
-            if user_input is not None:
-                return await self.async_step_lessons()
-            return self.async_show_form(
-                step_id=step_id,
-                data_schema=vol.Schema({}),
-                errors={"base": "need_subjects_and_periods"},
-            )
-        idx = self._edit_idx
-        lessons = self.opts[CONF_LESSONS]
-        current = lessons[idx] if idx is not None else {}
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            weeks = user_input.get(CONF_WEEKS, "").strip()
-            end_period = user_input.get(CONF_END_PERIOD) or ""
-            starts = {p[CONF_PERIOD_NAME]: p[CONF_PERIOD_START] for p in self.opts[CONF_PERIODS]}
             try:
-                parse_weeks(weeks)
-            except ValueError:
-                errors[CONF_WEEKS] = "invalid_weeks"
-            if end_period and starts[end_period] <= starts[user_input[CONF_PERIOD]]:
-                errors[CONF_END_PERIOD] = "end_period_before_start"
-            if not errors:
-                lesson = {
-                    CONF_SUBJECT: user_input[CONF_SUBJECT],
-                    CONF_WEEKDAY: int(user_input[CONF_WEEKDAY]),
-                    CONF_PERIOD: user_input[CONF_PERIOD],
-                    CONF_END_PERIOD: end_period,
-                    CONF_LOCATION: user_input.get(CONF_LOCATION, "").strip(),
-                    CONF_DESCRIPTION: user_input.get(CONF_DESCRIPTION, "").strip(),
-                    CONF_WEEKS: weeks or "all",
-                }
-                if idx is None:
-                    lessons.append(lesson)
-                else:
-                    lessons[idx] = lesson
-                self._commit()
-                self._edit_idx = None
-                return await self.async_step_lessons()
-        period_options = [
-            SelectOptionDict(
-                value=p[CONF_PERIOD_NAME],
-                label=f"{p[CONF_PERIOD_NAME]} ({p[CONF_PERIOD_START]}-{p[CONF_PERIOD_END]})",
-            )
-            for p in self.opts[CONF_PERIODS]
-        ]
-        end_options = [
-            SelectOptionDict(
-                value=p[CONF_PERIOD_NAME], label=f"{p[CONF_PERIOD_NAME]} (-{p[CONF_PERIOD_END]})"
-            )
-            for p in self.opts[CONF_PERIODS]
-        ]
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_SUBJECT, default=current.get(CONF_SUBJECT, vol.UNDEFINED)): _select(
-                        [SelectOptionDict(value=s[CONF_SUBJECT_NAME], label=s[CONF_SUBJECT_NAME])
-                         for s in self.opts[CONF_SUBJECTS]]
-                    ),
-                    vol.Required(CONF_WEEKDAY, default=str(current.get(CONF_WEEKDAY, 0))): SelectSelector(
-                        SelectSelectorConfig(
-                            options=[str(i) for i in range(len(WEEKDAYS))],
-                            mode=SelectSelectorMode.DROPDOWN,
-                            translation_key="weekday",
-                        )
-                    ),
-                    vol.Required(CONF_PERIOD, default=current.get(CONF_PERIOD, vol.UNDEFINED)): _select(
-                        period_options
-                    ),
-                    vol.Optional(
-                        CONF_END_PERIOD, description=_suggest(current.get(CONF_END_PERIOD))
-                    ): _select(end_options),
-                    vol.Optional(
-                        CONF_LOCATION, description=_suggest(current.get(CONF_LOCATION))
-                    ): _text(),
-                    vol.Optional(
-                        CONF_DESCRIPTION, description=_suggest(current.get(CONF_DESCRIPTION))
-                    ): _text(multiline=True),
-                    vol.Optional(CONF_WEEKS, default=current.get(CONF_WEEKS, "all")): _text(),
-                }
-            ),
-            errors=errors,
+                new = clean_periods(user_input.get(CONF_PERIODS, []))
+            except ItemError as err:
+                error = err
+            else:
+                return await self._replace(CONF_PERIODS, new)
+        items = (
+            user_input.get(CONF_PERIODS, [])
+            if user_input is not None
+            else self.opts[CONF_PERIODS]
         )
+        selector = _list(
+            "period",
+            {
+                CONF_PERIOD_NAME: _field(_text(), required=True),
+                CONF_PERIOD_START: _field(TimeSelector(), required=True),
+                CONF_PERIOD_END: _field(TimeSelector(), required=True),
+            },
+            CONF_PERIOD_NAME,
+            CONF_PERIOD_START,
+        )
+        return self._list_form("periods", CONF_PERIODS, selector, items, error)
 
-    def _lesson_options(self) -> list[SelectOptionDict]:
-        """Lessons as picker options (value = index), sorted by weekday and period."""
-        lessons = self.opts[CONF_LESSONS]
-        return [
-            SelectOptionDict(
-                value=str(i),
-                label=(
-                    f"{self._weekday_labels()[x[CONF_WEEKDAY]]} {x[CONF_PERIOD]}"
-                    + (f"-{x[CONF_END_PERIOD]}" if x.get(CONF_END_PERIOD) else "")
-                    + f": {x[CONF_SUBJECT]}"
-                    + (f" [{x[CONF_WEEKS]}]" if x.get(CONF_WEEKS, "all") != "all" else "")
-                ),
-            )
-            for i, x in enumerate(lessons)  # stored sorted by weekday and start time
-        ]
-
-    async def async_step_remove_lesson(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        lessons = self.opts[CONF_LESSONS]
+    async def async_step_subjects(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        error = None
         if user_input is not None:
-            gone = {int(i) for i in user_input.get("items", [])}
-            self.opts[CONF_LESSONS] = [x for i, x in enumerate(lessons) if i not in gone]
+            try:
+                new = clean_subjects(user_input.get(CONF_SUBJECTS, []))
+            except ItemError as err:
+                error = err
+            else:
+                return await self._replace(CONF_SUBJECTS, new)
+        items = (
+            user_input.get(CONF_SUBJECTS, [])
+            if user_input is not None
+            else self.opts[CONF_SUBJECTS]
+        )
+        selector = _list(
+            "subject",
+            {
+                CONF_SUBJECT_NAME: _field(_text(), required=True),
+                CONF_TEACHER: _field(_text()),
+            },
+            CONF_SUBJECT_NAME,
+            CONF_TEACHER,
+        )
+        return self._list_form("subjects", CONF_SUBJECTS, selector, items, error)
+
+    # -- renamed or removed names ------------------------------------------
+    async def _replace(self, key: str, new: list[dict[str, str]]) -> ConfigFlowResult:
+        """Store a new list, asking first if lessons refer to names that are gone."""
+        orphans = orphaned_names(
+            self.opts[CONF_LESSONS], _REFERENCES[key], [i["name"] for i in new]
+        )
+        if orphans:
+            self._pending = (key, new, orphans)
+            return await self.async_step_resolve()
+        self.opts[key] = new
+        self._commit()
+        return await self.async_step_init()
+
+    async def async_step_resolve(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        assert self._pending is not None
+        key, new, orphans = self._pending
+        if user_input is not None:
+            renames = {name: user_input.get(name) or "" for name in orphans}
+            self.opts[CONF_LESSONS] = apply_renames(
+                self.opts[CONF_LESSONS], _REFERENCES[key], renames
+            )
+            self.opts[key] = new
+            self._pending = None
             self._commit()
-            return await self.async_step_lessons()
-        return self._show_remove("remove_lesson", self._lesson_options())
-
-    # -- export / import the time grid ------------------------------------
-    async def async_step_export_periods(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Show the time grid as text to copy into other timetables."""
-        if user_input is not None:
-            return await self.async_step_periods()
+            return await self.async_step_init()
+        match = (CONF_PERIOD_START, CONF_PERIOD_END) if key == CONF_PERIODS else (CONF_TEACHER,)
+        guesses = guess_renames(self.opts[key], new, orphans, match)
         return self.async_show_form(
-            step_id="export_periods",
+            step_id="resolve",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        "periods",
-                        description={"suggested_value": format_periods(self.opts[CONF_PERIODS])},
-                    ): _text(multiline=True)
+                    vol.Optional(name, description=_suggest(guesses.get(name))): _names(new)
+                    for name in orphans
                 }
             ),
+            description_placeholders={"names": ", ".join(orphans)},
         )
 
-    async def async_step_import_periods(
+    # -- lessons, one list per weekday -------------------------------------
+    async def _day(
+        self, weekday: int, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        error = None
+        if user_input is not None:
+            try:
+                new = clean_lessons(user_input.get(CONF_LESSONS, []), self.opts[CONF_PERIODS])
+            except ItemError as err:
+                error = err
+            else:
+                others = [x for x in self.opts[CONF_LESSONS] if x[CONF_WEEKDAY] != weekday]
+                self.opts[CONF_LESSONS] = others + new
+                self._commit()
+                return await self.async_step_lessons()
+        if user_input is not None:
+            items = user_input.get(CONF_LESSONS, [])
+        else:
+            items = [
+                {k: v for k, v in {**x, CONF_WEEKDAY: str(weekday)}.items() if v != ""}
+                for x in self.opts[CONF_LESSONS]
+                if x[CONF_WEEKDAY] == weekday
+            ]
+        # dropdowns inside a list entry are not translated by the frontend: label them here
+        periods = _select(
+            [
+                SelectOptionDict(
+                    value=p[CONF_PERIOD_NAME],
+                    label=f"{p[CONF_PERIOD_NAME]} ({p[CONF_PERIOD_START]}-{p[CONF_PERIOD_END]})",
+                )
+                for p in self.opts[CONF_PERIODS]
+            ]
+        )
+        day_names = WEEKDAY_NAMES.get(self.hass.config.language[:2], WEEKDAY_NAMES["en"])
+        selector = _list(
+            "lesson",
+            {
+                CONF_SUBJECT: _field(_names(self.opts[CONF_SUBJECTS]), required=True),
+                CONF_PERIOD: _field(periods, required=True),
+                CONF_END_PERIOD: _field(periods),
+                CONF_LOCATION: _field(_text()),
+                CONF_DESCRIPTION: _field(_text(multiline=True)),
+                CONF_WEEKS: _field(_text(), default="all"),
+                CONF_WEEKDAY: _field(
+                    _select(
+                        [SelectOptionDict(value=str(i), label=n) for i, n in enumerate(day_names)]
+                    ),
+                    required=True,
+                    default=str(weekday),
+                ),
+            },
+            CONF_SUBJECT,
+            CONF_PERIOD,
+        )
+        return self._list_form(WEEKDAYS[weekday], CONF_LESSONS, selector, items, error)
+
+    async def async_step_mon(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(0, user_input)
+
+    async def async_step_tue(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(1, user_input)
+
+    async def async_step_wed(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(2, user_input)
+
+    async def async_step_thu(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(3, user_input)
+
+    async def async_step_fri(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(4, user_input)
+
+    async def async_step_sat(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(5, user_input)
+
+    async def async_step_sun(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._day(6, user_input)
+
+    # -- the time grid as text (copy between timetables) -------------------
+    async def async_step_time_grid(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Replace the time grid with another timetable's grid or pasted text."""
+        """Show the grid as text; edit or paste it, or take it from another timetable."""
         errors: dict[str, str] = {}
+        current = format_periods(self.opts[CONF_PERIODS])
         others = _timetable_options(self.hass, exclude=self.config_entry.entry_id)
         if user_input is not None:
-            periods = None
+            text = user_input.get("text", "").strip()
             if source_id := user_input.get("source"):
                 source = self.hass.config_entries.async_get_entry(source_id)
                 periods = deepcopy(source.options.get(CONF_PERIODS, [])) if source else []
-                if not periods:
-                    errors["base"] = "invalid_periods"
-            elif text := user_input.get("periods", "").strip():
-                try:
-                    periods = parse_periods(text)
-                except ValueError:
-                    errors["periods"] = "invalid_periods"
+                if periods:
+                    return await self._replace(CONF_PERIODS, periods)
+                errors["base"] = "invalid_periods"
+            elif text == current:
+                return await self.async_step_init()
             else:
-                errors["base"] = "no_import_source"
-            if not errors and periods is not None:
-                names = {p[CONF_PERIOD_NAME] for p in periods}
-                self.opts[CONF_PERIODS] = periods
-                # lessons whose periods no longer exist cannot be shown
-                self.opts[CONF_LESSONS] = [
-                    x
-                    for x in self.opts[CONF_LESSONS]
-                    if x[CONF_PERIOD] in names
-                    and (not x.get(CONF_END_PERIOD) or x[CONF_END_PERIOD] in names)
-                ]
-                self._commit()
-                return await self.async_step_periods()
+                try:
+                    return await self._replace(CONF_PERIODS, parse_periods(text))
+                except ValueError:
+                    errors["text"] = "invalid_periods"
         schema: dict[Any, Any] = {}
         if others:
             schema[vol.Optional("source")] = _select(others)
-        schema[vol.Optional("periods")] = _text(multiline=True)
-        return self.async_show_form(
-            step_id="import_periods", data_schema=vol.Schema(schema), errors=errors
-        )
-
-    def _show_pick(self, step_id: str, options: list[SelectOptionDict]) -> ConfigFlowResult:
-        if not options:
-            return self.async_show_form(
-                step_id=step_id, data_schema=vol.Schema({}), errors={"base": "nothing_to_edit"}
+        schema[
+            vol.Optional(
+                "text",
+                description={"suggested_value": user_input.get("text", "") if user_input else current},
             )
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema({vol.Required("item"): _select(options)}),
-        )
-
-    def _show_remove(self, step_id: str, options: list[SelectOptionDict]) -> ConfigFlowResult:
-        if not options:
-            return self.async_show_form(
-                step_id=step_id, data_schema=vol.Schema({}), errors={"base": "nothing_to_remove"}
-            )
-        return self.async_show_form(
-            step_id=step_id,
-            data_schema=vol.Schema({vol.Required("items", default=[]): _select(options, multiple=True)}),
-        )
+        ] = _text(multiline=True)
+        return self.async_show_form(step_id="time_grid", data_schema=vol.Schema(schema), errors=errors)

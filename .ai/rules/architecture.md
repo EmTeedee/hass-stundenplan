@@ -25,15 +25,19 @@ custom_components/stundenplan/
 tests/test_schedule.py   pytest for schedule.py (loaded via importlib, no HA needed)
 ```
 
-Timetable options flow: a two-level menu. Every change is committed immediately
-(`_commit()`), lists are kept sorted, renaming a period or subject cascades into lessons,
-removing one removes the dependent lessons. Edit pickers use list indices as values.
-Keep `en.json` and `de.json` in step.
+Timetable options flow: periods, subjects and one list per weekday, each an `ObjectSelector`
+with `multiple`. A submitted list replaces the stored one and is committed immediately
+(`_commit()`). Entries have no id, so when lessons use a name that is gone, the `resolve` step
+asks for the new name (empty = drop the lessons). Validation and renaming live in
+`schedule.py`. Keep `en.json` and `de.json` in step.
 
 ## Gotchas
 
-* Config entry update listeners must be coroutine functions.
-* Multi-select `vol.Required("items")` needs `default=[]`, or it comes up pre-selected.
+* Config entry update listeners must be coroutine functions. Do not combine them with the
+  reloading flow helpers (`async_update_reload_and_abort`, `OptionsFlowWithReload`): HA raises.
+* Inside `ObjectSelector` fields the frontend translates field names (`selector.<key>.fields`)
+  but not dropdown options: give those explicit labels.
+* Every menu `step_id` needs an `async_step_<id>` method, or the flow fails with a 500.
 * `OptionsFlow.self.config_entry` comes from the base class; do not set it in `__init__`.
 * Hassfest requires sorted manifest keys (`domain`, `name`, then alphabetical).
 * Windows checkouts may be CRLF; normalise line endings in scripted multi-line edits.
