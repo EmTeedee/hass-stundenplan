@@ -191,6 +191,12 @@ school's real bell times.
 
 `python -m pytest tests` (covers the pure logic in `schedule.py`).
 
+## AI use
+
+This project was developed largely with AI assistance (Anthropic's Claude, via Claude Code),
+including code, tests, translations and documentation. Contributions have to disclose AI use
+too, see the [AI use policy](CONTRIBUTING.md#ai-use-policy).
+
 ## License & contributing
 
 MIT licensed, see [LICENSE](LICENSE). Contributors sign the MIT contributor agreement once
